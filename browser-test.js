@@ -1,0 +1,35 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const sample=require('./test')
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true})
+ try{
+ const p=await browser.newPage()
+ const errors=[]
+ p.on('pageerror',e=>errors.push(String(e)))
+ p.setDefaultTimeout(5000)
+ await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('Veyra.html')).href)
+ const get=async id=>{
+   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)])
+   return require('fs').readFileSync(await file.path())
+ }
+ await p.click('text=Закат')
+ await p.fill('#title','Пример')
+ await p.setInputFiles('#logo','preview.png')
+ await p.click('nav button:nth-child(2)')
+ await p.click('#dual');await p.fill('#timeout','5')
+ await p.selectOption('#selected','1')
+ const data=await get('bin')
+ assert.equal(data[4],1);assert.equal(data[5],5)
+ assert(data.toString('ascii',120,155).startsWith('\\EFI\\Droid2\\boot.efi'))
+ const volume=await get('img')
+ assert.equal(volume.length,4194304);assert(volume.includes(data))
+ await p.click('nav button:nth-child(3)')
+ await p.setInputFiles('#disk',{name:'test.img',mimeType:'application/octet-stream',buffer:sample(512)})
+ await p.fill('#pname','test');await p.fill('#start','50');await p.fill('#end','100');await p.click('#apply')
+ const result=await get('saveDisk')
+ assert.equal((await require('./gpt').open(new Blob([result]),512)).list()[0].name,'test')
+ assert.deepEqual(errors,[])
+ console.log('Edge: logo, dual Android, timer, theme, FAT16 and GPT export OK')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

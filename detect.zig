@@ -1,0 +1,95 @@
+const std = @import("std");
+const U = std.os.uefi;
+const P = U.protocol;
+const wide = std.unicode.utf8ToUtf16LeStringLiteral;
+
+const Candidate = struct { path: [:0]const u16, label: []const u8 };
+const known = blk: {
+    @setEvalBranchQuota(20000);
+    break :blk [_]Candidate{
+        .{ .path = wide("\\EFI\\Android\\boot.efi"), .label = "ANDROID" },
+        .{ .path = wide("\\EFI\\Microsoft\\Boot\\bootmgfw.efi"), .label = "WINDOWS" },
+        .{ .path = wide("\\EFI\\Android\\bootaa64.efi"), .label = "ANDROID" },
+        .{ .path = wide("\\EFI\\Droid1\\boot.efi"), .label = "ANDROID 1" },
+        .{ .path = wide("\\EFI\\Droid2\\boot.efi"), .label = "ANDROID 2" },
+        .{ .path = wide("\\EFI\\ubuntu\\shimaa64.efi"), .label = "UBUNTU SHIM" },
+        .{ .path = wide("\\EFI\\ubuntu\\grubaa64.efi"), .label = "UBUNTU GRUB" },
+        .{ .path = wide("\\EFI\\debian\\grubaa64.efi"), .label = "DEBIAN GRUB" },
+        .{ .path = wide("\\EFI\\fedora\\grubaa64.efi"), .label = "FEDORA GRUB" },
+        .{ .path = wide("\\EFI\\systemd\\systemd-bootaa64.efi"), .label = "SYSTEMD" },
+    };
+};
+
+fn isApplication(root: *const P.File, path: [:0]const u16) bool {
+    var file: *const P.File = undefined;
+    if (root.open(&file, path.ptr, 1, 0) != .success) return false;
+    defer _ = file.close();
+    var dos: [64]u8 = undefined;
+    var len: usize = dos.len;
+    if (file.read(&len, &dos) != .success or len != dos.len or !std.mem.eql(u8, dos[0..2], "MZ")) return false;
+    const offset = std.mem.readInt(u32, dos[60..64], .little);
+    if (offset < 64 or offset > 1048576 or file.setPosition(offset) != .success) return false;
+    var pe: [94]u8 = undefined;
+    len = pe.len;
+    if (file.read(&len, &pe) != .success or len != pe.len) return false;
+    return std.mem.eql(u8, pe[0..4], "PE\x00\x00") and
+        std.mem.readInt(u16, pe[4..6], .little) == 0xaa64 and
+        std.mem.readInt(u16, pe[20..22], .little) >= 70 and
+        std.mem.readInt(u16, pe[24..26], .little) == 0x20b and
+        std.mem.readInt(u16, pe[92..94], .little) == 10;
+}
+fn equal(a: []const u16, b: []const u16) bool {
+    if (a.len != b.len) return false;
+    for (a, b) |x, y| if (std.ascii.toLower(@intCast(x)) != std.ascii.toLower(@intCast(y))) return false;
+    return true;
+}
+pub const Item = struct {
+    dev: U.Handle,
+    path: [:0]const u16,
+    label: []const u8,
+    volume: usize,
+    configured: ?usize,
+};
+pub const List = struct {
+    found: [32]Item = undefined,
+    count: usize = 0,
+    fn scan(self: *List, dev: U.Handle, volume: usize, paths: [2][:0]const u16, manual: bool) void {
+        const bs = U.system_table.boot_services.?;
+        const fs = bs.openProtocolSt(P.SimpleFileSystem, dev) catch return;
+        var root: *const P.File = undefined;
+        if (fs.openVolume(&root) != .success) return;
+        defer _ = root.close();
+        if (manual) {
+            for (paths, 0..) |path, i| {
+                if (volume != 0 and (equal(path, wide("\\EFI\\BOOT\\TARGET1.EFI")) or equal(path, wide("\\EFI\\BOOT\\TARGET2.EFI")))) continue;
+                if (i == 1 and equal(paths[0], path)) continue;
+                if (self.count == self.found.len or !isApplication(root, path)) continue;
+                self.found[self.count] = .{ .dev = dev, .path = path, .label = if (i == 0) "SYSTEM 1" else "SYSTEM 2", .volume = volume, .configured = i };
+                self.count += 1;
+            }
+        } else {
+            for (known) |k| {
+                if (equal(k.path, paths[0]) or equal(k.path, paths[1])) continue;
+                if (self.count == self.found.len or !isApplication(root, k.path)) continue;
+                self.found[self.count] = .{ .dev = dev, .path = k.path, .label = k.label, .volume = volume, .configured = null };
+                self.count += 1;
+            }
+        }
+    }
+    pub fn refresh(self: *List, home: U.Handle, paths: [2][:0]const u16) void {
+        self.count = 0;
+        const bs = U.system_table.boot_services.?;
+        var len: usize = 0;
+        var handles: [*]U.Handle = undefined;
+        const ok = bs.locateHandleBuffer(.by_protocol, &P.SimpleFileSystem.guid, null, &len, &handles) == .success;
+        defer if (ok) {
+            _ = bs.freePool(@ptrCast(@alignCast(handles)));
+        };
+        for ([_]bool{ true, false }) |manual| {
+            self.scan(home, 0, paths, manual);
+            if (ok) for (handles[0..len], 1..) |dev, i| {
+                if (dev != home) self.scan(dev, i, paths, manual);
+            };
+        }
+    }
+};

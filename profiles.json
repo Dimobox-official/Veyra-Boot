@@ -1,0 +1,10 @@
+[
+  {
+    "device": "sweet",
+    "name": "Redmi Note 10 Pro",
+    "arch": "arm64-v8a",
+    "uefi": "external-experimental",
+    "url": "https://github.com/Cristiano1103/sm7150-sweet",
+    "tested": false
+  }
+]
