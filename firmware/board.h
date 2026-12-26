@@ -19,6 +19,8 @@ void number(u64);
 int input(void);
 u64 micros(void);
 bool init_display(void);
+bool linux_launcher(void);
+void power(u32);
 unsigned init_disks(Disk *);
 bool read_sector(Disk *, u64 lba, void *dest);
 void *memcpy(void *,const void *,size_t);

@@ -30,10 +30,53 @@ table{width:100%;font-size:13px;border-collapse:collapse}td,th{padding:9px 5px;t
 tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 [hidden]{display:none!important}
 @media(max-width:820px){main{grid-template-columns:1fr;gap:28px}aside{position:static}main,header{padding:16px}nav{gap:0}nav button{padding:10px}section{min-width:0}}
+main.wide{display:block}main.wide aside{display:none}
+#storage .row{align-items:end}#storage .row button{margin-bottom:6px}
+#strip{display:flex;gap:3px;overflow:hidden;border-radius:10px;height:46px;margin:12px 0}
+#strip button{padding:0 6px;min-width:9px;white-space:nowrap;overflow:hidden;border:0;border-radius:0;color:#101217;font-size:13px;text-overflow:ellipsis}
+#strip button:focus,#strip button:hover{box-shadow:inset 0 0 0 2px white}
+#rows tr.active{background:#263528}#rows tr{cursor:pointer}#rows tr:hover{background:#292c35}
+#rows tr.free{color:#a7adbb}.scroll{overflow:auto}#storage table{min-width:540px}
+.box{padding:14px 20px;background:#161920;border-radius:18px;border:1px solid var(--line)}
+.box h2{margin-top:0}.actions{margin:18px 0 6px}.box label{min-width:150px}
+#del{color:#ffb5a5}#storage button:disabled{cursor:default}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:12px;background:#1b1e26;color:var(--mint)}
+canvas{touch-action:none}
+textarea{display:block;width:100%;margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:12px;font:15px/1.5 Consolas,monospace;resize:vertical;color:white;background:#101217;tab-size:4}
+@media(max-width:540px){nav{gap:4px}nav button{font-size:13px;padding:8px}main{padding:10px 14px}h1{font-size:26px}.box{padding:12px}.actions button{flex:1 1 124px}.row{gap:8px}canvas{width:min(310px,95%,40svh)}}
+#sources{display:flex;gap:10px;overflow-x:auto;padding:6px 0 12px;scroll-snap-type:x proximity}
+#sources button{display:flex;align-items:center;text-align:left;gap:12px;flex:0 0 240px;scroll-snap-align:start}
+#sources .selected{background:#203125;border-color:var(--mint)}
+#sources svg,.entry svg{flex:none}
+#sources span,.entry span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sources small,.entry small{display:block;color:#a6afc0;overflow:hidden;text-overflow:ellipsis;font:13px/1.6 "Segoe UI",sans-serif}
+#manager{overflow-wrap:anywhere}
+#manager button,#manager .file{padding:9px 12px;font-size:14px}
+#manager .row{gap:7px;align-items:center}
+#manager .file{flex:0 1 auto;margin:0}
+#manager .entry{display:flex;align-items:center;border-bottom:1px solid var(--line);gap:10px}
+#manager .entry button{border:0;display:flex;flex:1;align-items:center;text-align:left;gap:12px;background:none}
+#manager .entry:hover,.entry:has(:checked){background:#242932}
+.entry input{width:20px;height:20px;flex:none;margin:0 0 0 9px;accent-color:var(--mint)}
+#listing{max-height:53svh;overflow:auto}
+#crumbs{padding:8px 0}
+#manager output{margin:8px 0;font-size:14px}
+#manager .danger{color:#ffb5a5}
+#finder{flex:2 1 124px;margin:0}
+#order{width:auto;margin:0}
+#manager h1{margin-top:0}
+@media(orientation:landscape) and (max-height:540px){
+  main{grid-template-columns:1fr;gap:12px}
+  aside{position:static}
+  canvas{width:min(720px,100%,145vh);border-radius:18px}
+  header{padding:10px 16px}
+  nav{margin:0 0 12px;gap:4px}
+  nav button{font-size:14px;padding:8px 10px}
+}
 </style>
-<header><b></b>Veyra Studio<small>ARM64 / 0.3</small></header>
+<header><b></b>Veyra Studio<small>ARM / 0.4</small></header>
 <main><section>
-<nav><button class="on">Оформление</button><button>Загрузка</button><button>Разделы</button><button>Проверка boot</button></nav>
+<nav><button class="on">Оформление</button><button>Загрузка</button><button>Разделы</button><button>Boot и Recovery</button><button>Редактор и Linux</button><button id=filesTab>Проводник</button></nav>
 <article>
 <h1>Твоё меню загрузки</h1>
 <p>Выбери палитру или задай свои цвета. Нажми на пункт в макете, чтобы проверить выделение.</p>
@@ -44,14 +87,17 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 <label>Подпись<input id=subtitle maxlength=42></label>
 <h2>Логотип</h2>
 <div class="row"><label class=file>Выбрать PNG или JPEG<input type=file accept="image/png,image/jpeg" id=logo hidden></label><button id=clear>Вернуть знак</button></div>
+<div class="row actions"><button id=themeSave>Сохранить тему</button><label class=file>Открыть тему<input id=themeOpen type=file accept=".json" hidden></label></div>
 </article>
 <article hidden>
 <h1>Системы</h1>
-<p>Veyra ищет ARM64 EFI на доступных томах при запуске. Ниже можно задать приоритетные пути. Загрузчики на других томах выбираются вручную. Обычный Android boot.img напрямую не запускается.</p>
+<p>Veyra ищет EFI своей архитектуры на доступных томах при запуске. Ниже можно задать приоритетные пути. Загрузчики на других томах выбираются вручную. Обычный Android boot.img напрямую не запускается.</p>
+<label>Архитектура UEFI<select id=arch><option value="ARM64">ARM64 · AArch64</option><option value="ARM32">ARM32 · ARMv7 / Cortex-A7</option></select></label>
+<p id=smallDevice hidden class=warn>Для CRO-U00 подходит разрядность ARM32. Нужен отдельный аппаратный порт UEFI. Образ FAT16 нельзя записывать в boot.</p>
 <div class=row><button id=win>Android + Windows</button><button id=dual>Два Android</button></div>
 <div id=entries></div>
 <details><summary>Включить EFI-приложения в образ</summary>
-<p>Для самостоятельных приложений ARM64 без внешних файлов. В образе выбранный файл заменит путь соответствующей системы на \EFI\BOOT\TARGET1.EFI или TARGET2.EFI. Отдельный MENU.BIN сохранит пути из полей выше. Используй только доверенные файлы.</p>
+<p>Для самостоятельных EFI-приложений выбранной архитектуры без внешних файлов. В образе выбранный файл заменит путь соответствующей системы на \EFI\BOOT\TARGET1.EFI или TARGET2.EFI. Отдельный MENU.BIN сохранит пути из полей выше. Используй только доверенные файлы.</p>
 <label>Приложение 1<input type=file id=target0 accept=".efi"></label>
 <label>Приложение 2<input type=file id=target1 accept=".efi"></label>
 <button id=unload>Убрать оба файла</button></details>
@@ -59,45 +105,125 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 <label>Бездействие, с (0 отключает)<input id=timeout type=number min=0 max=60 step=1></label></div>
 <p>Ввод перезапускает отсчёт. P отключает таймер. Запускается только выбранный по умолчанию путь на томе Veyra.</p>
 </article>
-<article hidden>
-<h1>Редактор GPT</h1>
-<p>Открой полный несжатый образ диска с защитной MBR и двумя таблицами GPT. Изменения попадают только в новую копию.</p>
-<p class=warn>Редактор меняет границы разделов без изменения файловых систем. Уменьшение может обрезать данные в копии. Новые разделы имеют тип Basic Data и не форматируются.</p>
-<label>Размер сектора<select id=sector><option>512</option><option>4096</option></select></label>
-<label>Образ диска<input type=file id=disk></label>
+<article hidden id=storage>
+<h1>Диски и разделы</h1>
+<p>Создай пустой диск или открой полный образ GPT. Все операции сохраняются в новой копии IMG.</p>
+<div class="row"><label>Сектор, байт<select id=sector><option>512</option><option>4096</option></select></label>
+<label>Размер нового диска, МиБ<input type=number min=8 max=131072 value=512 id=capacity></label>
+<button id=blank>Создать диск</button></div>
+<label>Открыть файл IMG<input type=file id=disk></label>
 <output id=summary></output>
 <div id=panel hidden>
-<table><thead><tr><th>Имя</th><th>Начало</th><th>Конец</th><th>МиБ</th></tr></thead><tbody id=rows></tbody></table>
-<p>Нажми на строку для правки. Границы указаны в LBA включительно.</p>
-<button id=add>Новый раздел</button>
-<label>Имя<input id=pname maxlength=36></label>
-<div class=row><label>Начало<input type=number id=start></label><label>Конец<input type=number id=end></label></div>
-<div class=row><button id=apply>Применить к копии</button><button id=del>Удалить из копии</button></div><hr>
+<div id=strip></div>
+<div class=scroll><table><thead><tr><th>Раздел</th><th>Назначение</th><th>Формат</th><th>Начало</th><th>Конец</th><th>МиБ</th></tr></thead><tbody id=rows></tbody></table></div>
+<div class="row actions"><button id=add>Новый раздел</button><button id=undo>Отменить</button><button id=redo>Вернуть</button></div>
+<div class=box>
+<h2 id=heading></h2>
+<div class=row><label>Имя GPT<input id=pname maxlength=36></label>
+<label>Назначение<select id=ptype><option value=windows>Windows · Basic Data</option><option value=android>Android · Data</option><option value=linux>Linux · Filesystem</option><option value=efi>UEFI · ESP</option><option value=other>Сохранить исходный тип</option></select></label>
+<label>Объём, МиБ<input type=number step=any min=0 id=mib></label></div>
+<div class=row><label>Начало LBA<input type=number id=start></label><label>Конец LBA включительно<input type=number id=end></label>
+<label>Форматирование<select id=fs><option value="">Не форматировать</option><option>FAT16</option><option>FAT32</option><option>ext4</option></select></label>
+<label>Метка тома<input id=label maxlength=16 disabled></label></div>
+<p id=advice></p>
+<div class="row actions"><button class=primary id=apply>Применить к копии</button><button id=join>Объединить справа</button><button id=del>Удалить раздел</button><button id=extract>Скачать раздел</button></div>
+</div>
+<output id=feedback role=status></output>
+<p class=warn>Слияние создаёт пустой том на месте двух смежных разделов. Форматирование удаляет содержимое в копии. Изменение только границы GPT не меняет размер файловой системы.</p>
 <button class=primary id=saveDisk>Скачать копию IMG</button>
 </div>
 </article>
 <article hidden>
-<h1>Проверка boot</h1>
+<h1>Редактор boot.img</h1>
 <p>Открой штатный образ из прошивки своего телефона и, если есть, отчёт probe.ps1. Файлы читаются локально. Проверка не подключается к телефону.</p>
 <p class=warn>Запись в boot недоступна. Для телефонов пока нет проверенных аппаратных портов Veyra. Даже корректный заголовок не подтверждает совместимость с конкретной платой.</p>
 <label>Отчёт ADB в JSON<input type=file id=report accept=".json"></label>
 <output id=deviceInfo></output>
 <label>Штатный boot.img<input type=file id=stock></label>
 <output id=headerInfo></output>
+<div id=bootForm hidden class=box>
+<label id=boardRow>Имя платы, ASCII<input id=boardName maxlength=15></label>
+<label>Параметры ядра, ASCII<textarea id=cmdline rows=5 maxlength=1535></textarea></label>
+<p class=warn>При изменении заголовка загрузка может перестать работать. Копия не подписывается. Не используй её для прошивки телефона.</p>
+<div class=row><button id=bootCopy>Скачать копию boot.img</button><button id=bootUndo>Вернуть исходные поля</button></div>
+</div>
 <p>Прошивка Veyra-virt.bin предназначена только для виртуальной платы QEMU. Файлы .efi и образ FAT16 также нельзя прошивать в раздел boot.</p>
+<h2>Два образа Recovery</h2>
+<p>Проверь файлы отдельно. Сохранение на телефон и выбор запуска — через recovery.js на ПК. Встроенное Recovery остаётся на месте. Запуск файла из памяти требует поддержки fastboot boot.</p>
+<div class=row><label>1 · recovery.img<input type=file id=rec1></label><label>2 · recovery2.img<input type=file id=rec2></label></div>
+<output id=recoveries></output>
+<button id=browseRecovery>Открыть выбранные Recovery в проводнике</button>
+<pre>node recovery.js</pre>
+<p class=warn>Совпадение формата не гарантирует, что образ предназначен для твоего телефона. Два файла не создают два аппаратных раздела Recovery.</p>
+</article>
+<article hidden>
+<h1>Файлы и Linux</h1>
+<div class=box><h2>Текстовый редактор</h2>
+<div class=row><label>Открыть UTF-8<input id=textFile type=file></label><label>Название файла<input id=textName value="notes.txt" maxlength=100></label>
+<label>Тема<select id=palette><option value=dark>Графит</option><option value=lime>Зелёный</option><option value=amber>Янтарь</option><option value=light>Бумага</option></select></label></div>
+<textarea id=editor rows=12 spellcheck=false aria-label="Редактор текста"></textarea>
+<div class="row actions"><button id=textSave class=primary>Скачать текст</button><button id=textNew>Новый файл</button></div></div>
+<p>Вкладка «Проводник» работает прямо в браузере. Для записи в копии файловых систем и терминала Linux запусти Veyra на ПК с Node.js и QEMU ARM64. При первом запуске загрузятся пакеты Alpine Linux.</p>
+<h2 id=linuxHelp>Открыть две прошивки</h2>
+<p>В PowerShell из папки релиза укажи пути к двум несжатым образам.</p>
+<pre>.\Veyra.ps1 -Linux -Qemu C:\qemu\qemu-system-aarch64.exe -Images 'C:\Images\a.img','C:\Images\b.img'</pre>
+<p>Введи <b>files</b>. Первая рабочая копия откроется как disk1, вторая как disk2. Для дисков с разделами после номера будет p1, p2 и далее. Исходные образы останутся без изменений.</p>
+<table><tbody><tr><td>Номер</td><td>Открыть папку или текст</td></tr><tr><td>c 2 или x 2</td><td>Копировать или вырезать файл № 2</td></tr><tr><td>t</td><td>Сменить панель и выбрать другой образ</td></tr><tr><td>v</td><td>Вставить без перезаписи</td></tr><tr><td>f name.txt</td><td>Создать файл и открыть vi</td></tr><tr><td>d folder</td><td>Создать папку</td></tr><tr><td>q, затем exit</td><td>Выйти из проводника и завершить сеанс</td></tr></tbody></table>
+<h2>Режимы телефона</h2>
+<p>Список команд для уже авторизованного ADB можно посмотреть без перезагрузки. Доступность каждого режима зависит от модели и прошивки.</p>
+<pre>.\phone.ps1 -Mode Status -Adb C:\platform-tools\adb.exe</pre>
+<p class=warn>Сервисные режимы могут оставить экран чёрным. Сначала проверь способ выхода в документации конкретного устройства.</p>
+</article>
+<article hidden id=manager>
+<h1>Проводник</h1>
+<p>Добавь несколько образов, архивов или папок. Переключайся между ними, сохраняя открытый путь. Значок ОС определяется по содержимому.</p>
+<div class=row>
+<label class="file primary">＋ Образы и ZIP<input type=file multiple hidden id=openImages></label>
+<label class=file>Открыть папку<input type=file webkitdirectory multiple hidden id=openFolder></label>
+<button id=emptyTree>Новая папка проекта</button></div>
+<div id=sources></div>
+<output role=status id=fileInfo></output>
+<div id=workspace hidden class=box>
+<div class=row><input id=finder type=search placeholder="Поиск по всему источнику" aria-label="Поиск"><select id=order aria-label="Сортировка"><option value=name>По имени</option><option value=size>По размеру</option><option value=ext>По типу</option></select></div>
+<div id=crumbs class=row></div>
+<div id=listing></div>
+<output id=selection></output>
+<div class=row>
+<button id=checkAll>Выбрать все</button><button id=copyItems>Копировать</button><button id=cutItems>Вырезать</button><button class=primary id=pasteItems>Вставить</button>
+<button id=saveItem>Скачать</button><button id=renameItem>Переименовать</button><button id=removeItems class=danger>Удалить</button></div>
+<hr>
+<div class=row><label class=file>＋ Файлы<input id=importFiles type=file multiple hidden></label><button id=makeDir>＋ Папка</button><button id=makeText>＋ Текст</button><button id=undoFiles>Отмена</button><button id=zipTree>Скачать всё в ZIP</button><button id=closeTree>Закрыть источник</button></div>
+<div hidden id=inlineEdit><h2 id=editing></h2><textarea id=fileBody spellcheck=false rows=10></textarea><div class=row><button class=primary id=commitText>Сохранить в копии</button><button id=cancelText>Закрыть текст</button></div></div>
+</div>
+<p>Поддерживаются папки, ZIP, GPT, FAT16/32 и ramdisk Android в формате CPIO newc или gzip. Вложенный образ открывается отдельной копией. Для ext4 и NTFS см. «Редактор и Linux».</p>
+<p class=warn>Перед закрытием скачай изменения. ZIP содержит только папки и файлы, без прав, ссылок и подписей. Это не установочный архив прошивки.</p>
 </article>
 <div id=export><hr>
 <div class=row><button class=primary id=img>Собрать FAT16</button><button id=bin>Скачать MENU.BIN</button><button id=reset>Сброс</button></div>
 <p>Образ для UEFI без операционных систем и драйверов телефона. Не прошивай его в boot, super или другие разделы телефона.</p></div>
 <output id=status role=status></output>
 </section>
-<aside><canvas width=360 height=720 tabindex=0 aria-label="Предпросмотр меню"></canvas><p>Предпросмотр • 360 × 720</p></aside>
+<aside><canvas width=360 height=720 tabindex=0 aria-label="Предпросмотр меню, T — дополнительно"></canvas><p>Предпросмотр • проведи по экрану для выбора</p></aside>
 </main>
-<script src="theme.js"></script><script src="image.js"></script><script src="gpt.js"></script><script src="boot-check.js"></script>
+<script src="extras.js"></script>
+<script src="theme.js"></script><script src="image.js"></script><script src="formats.js"></script><script src="gpt.js"></script><script src="boot-check.js"></script>
 <script>
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 let m=structuredClone(Veyra.defaults), active=0,logo=null
-const draw=()=>Veyra.draw(canvas,m,active,logo)
+const horizontal=matchMedia('(orientation:landscape) and (max-height:540px)')
+const draw=()=>{
+ const frame=horizontal.matches?document.createElement('canvas'):canvas
+ Veyra.draw(frame,{...m,arch:$('arch').value},active,logo)
+ if(frame===canvas)return
+ canvas.width=720;canvas.height=384
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle=m.bg;ctx.fillRect(0,0,720,384)
+ ctx.drawImage(frame,0,0,360,288,0,0,360,288)
+ ctx.drawImage(frame,0,656,360,64,0,320,360,64)
+ ctx.drawImage(frame,0,288,360,368,360,8,360,368)
+}
+horizontal.addEventListener('change',()=>{down=null;draw()})
+$('arch').onchange=()=>{$('smallDevice').hidden=$('arch').value!=='ARM32';draw()}
 const statusText=s=>$('status').textContent=s
 const guard=fn=>async e=>{try{statusText('');await fn(e)}catch(err){statusText(err.message)}}
 const download=(name,data)=>{
@@ -106,7 +232,7 @@ const download=(name,data)=>{
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(t=>t.classList.toggle('on',t===b))
  document.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==j)
- $('export').hidden=i>=2;statusText('')
+ document.querySelector('main').classList.toggle('wide',i>=2);$('export').hidden=i>=2;statusText('')
 })
 $('report').onchange=guard(async()=>{
  const file=$('report').files[0];$('deviceInfo').textContent=''
@@ -119,9 +245,13 @@ $('report').onchange=guard(async()=>{
  $('deviceInfo').textContent=[d.model+' • '+d.id,d.family+' • '+d.platform,'Android '+d.android,'LineageOS '+d.lineage,'Сборка '+d.build,'ABI '+d.arch,'Активный раздел '+d.slot,'flash.locked '+d.locked+' • Verified Boot '+d.verified,d.port].join('\n')
 })
 $('stock').onchange=guard(async()=>{
- const file=$('stock').files[0];$('headerInfo').textContent=''
+ const file=$('stock').files[0];$('headerInfo').textContent='';$('bootForm').hidden=true
  if(!file)return
  const h=await BootCheck.inspect(file)
+ if(file!==$('stock').files[0])return
+ $('bootForm').hidden=false;$('boardRow').hidden=h.version>=3
+ $('cmdline').value=h.cmdline;$('boardName').value=h.board
+ $('bootCopy').disabled=$('boardName').readOnly=$('cmdline').readOnly=h.signed
  $('headerInfo').textContent=['Android boot v'+h.version,'Страница '+h.page+' байт','Ядро '+h.kernel+' байт • ramdisk '+h.ramdisk+' байт',h.footer?'Обнаружен маркер AVBf':'Маркер AVBf не обнаружен','Подпись и соответствие телефону не проверены.'].join('\n')
 })
 for(let i=0;i<2;i++){
@@ -143,8 +273,29 @@ function sync(){
 for(const [name,accent,bg,ink] of [['Лайм','#b7fc7a','#0d1016','#f1f4fa'],['Лёд','#74ddff','#081628','#e2f6ff'],['Закат','#ff946e','#220f1c','#fff0e4'],['Свет','#5545d9','#f6f5ff','#1a1733']]){
  const b=document.createElement('button');b.textContent=name;b.style.color=accent;b.style.background=bg;b.onclick=()=>{Object.assign(m,{accent,bg,ink}); sync()};$('swatches').append(b)
 }
-canvas.onclick=e=>{const y=e.offsetY*720/canvas.clientHeight;for(let i=0;i<3;i++)if(y>=300+92*i&&y<380+92*i){active=i;draw()}}
-canvas.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();active=(active+(e.key==='ArrowUp'?2:1))%3;draw()}}
+let down
+canvas.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ canvas.onclick=null
+ canvas.setPointerCapture(e.pointerId)
+ down=[e.clientX,e.clientY]
+}
+canvas.onpointercancel=()=>{down=null}
+canvas.onpointerup=e=>{
+ if(!down||!e.isPrimary)return
+ const dx=(down[0]-e.clientX)*canvas.width/canvas.clientWidth,dy=(down[1]-e.clientY)*canvas.height/canvas.clientHeight
+ down=null
+ const travel=Math.abs(dx)>Math.abs(dy)?dx:dy
+ if(Math.abs(travel)>=45){active=(active+(travel>0?1:2))%3;draw();return}
+ if(Math.abs(travel)>14)return
+ const bounds=canvas.getBoundingClientRect()
+ const x=(e.clientX-bounds.left-canvas.clientLeft)*canvas.width/canvas.clientWidth-(canvas.width===720?360:0)
+ if(x<24||x>=336)return
+ const y=(e.clientY-bounds.top-canvas.clientTop)*canvas.height/canvas.clientHeight+(canvas.width===720?280:0)
+ if(y>=576&&y<644){canvas.onclick=()=>{canvas.onclick=null;moreTools(true)};return}
+ for(let i=0;i<3;i++)if(y>=300+92*i&&y<380+92*i){active=i;draw()}
+}
+canvas.onkeydown=e=>{if(e.code==='KeyT')moreTools(true);if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();active=(active+(e.key==='ArrowUp'?2:1))%3;draw()}}
 $('logo').onchange=guard(async()=>{
  const file=$('logo').files[0];if(!file)return
  if(file.size>5000000||!['image/png','image/jpeg'].includes(file.type))throw Error('Нужен PNG или JPEG до 5 МБ')
@@ -152,46 +303,23 @@ $('logo').onchange=guard(async()=>{
 })
 $('clear').onclick=()=>{logo=null;$('logo').value='';draw()}
 $('unload').onclick=()=>{$('target0').value='';$('target1').value=''}
-$('reset').onclick=()=>{m=structuredClone(Veyra.defaults);active=0;$('clear').click();$('unload').click();sync()}
+$('reset').onclick=()=>{m=structuredClone(Veyra.defaults);active=0;$('arch').value='ARM64';$('arch').onchange();$('clear').click();$('unload').click();sync()}
 $('dual').onclick=()=>{m.names=['Android 1','Android 2'];m.paths=['\\EFI\\Droid1\\boot.efi','\\EFI\\Droid2\\boot.efi'];m.types=['android','android'];sync()}
 $('win').onclick=()=>{for(const k of ['names','paths','types'])m[k]=[...Veyra.defaults[k]];sync()}
 const encode=()=>Veyra.encode(document.createElement('canvas'),m,logo)
 $('bin').onclick=guard(()=>{const data=encode();download('MENU.BIN',data);statusText('Тема • '+data.length+' байт')})
 $('img').onclick=guard(async()=>{
- const efi='__BINARY__'
- const bytes=efi.startsWith('__')?new Uint8Array(await (await fetch('EFI/BOOT/BOOTAA64.EFI')).arrayBuffer()):Uint8Array.from(atob(efi),x=>x.charCodeAt(0))
+ const arm=$('arch').value==='ARM32'
+ const efi=arm?'__ARM32__':'__BINARY__'
+ const bytes=efi.startsWith('__')?new Uint8Array(await (await fetch(arm?'EFI/BOOT/BOOTARM.EFI':'EFI/BOOT/BOOTAA64.EFI')).arrayBuffer()):Uint8Array.from(atob(efi),x=>x.charCodeAt(0))
  const targets=[]
  for(let i=0;i<2;i++){
    const file=$('target'+i).files[0];if(!file)continue
    if(file.size>64*1048576)throw Error('Максимальный размер приложения 64 МиБ')
    targets[i]=new Uint8Array(await file.arrayBuffer())
  }
- const image=volume(bytes,encode(),targets)
- download('Veyra-ARM64.img',image);statusText('Том FAT16 • '+image.length/1048576+' МиБ • приложений внутри: '+targets.filter(Boolean).length)
+ const image=volume(bytes,encode(),targets,arm)
+ download(arm?'Veyra-ARM32.img':'Veyra-ARM64.img',image);statusText('Том FAT16 • '+image.length/1048576+' МиБ • приложений внутри: '+targets.filter(Boolean).length)
 })
 sync()
-let disk,slot
-function choose(r){
- slot=r?.slot??-1;$('del').disabled=!r;$('pname').value=r?.name??'';$('start').disabled=!!r
- $('start').value=r?.start??'';$('end').value=r?.end??''
-}
-function refresh(){
- $('rows').replaceChildren()
- for(const r of disk.list()){
-  const tr=$('rows').insertRow();tr.dataset.id=r.slot;tr.onclick=()=>choose(r)
-  for(const s of [r.name,r.start,r.end,((r.end-r.start+1)*disk.sector/1048576).toFixed(1)])tr.insertCell().textContent=s
- }
- choose(null)
-}
-$('disk').onchange=$('sector').onchange=guard(async()=>{
- $('panel').hidden=true;$('summary').textContent=''
- const file=$('disk').files[0];if(!file)return
- disk=await GPT.open(file,Number($('sector').value))
- $('summary').textContent='GPT • CRC обеих копий совпадают • LBA '+disk.first+' – '+disk.last
- $('panel').hidden=false;refresh()
-})
-$('add').onclick=()=>choose(null)
-$('apply').onclick=guard(()=>{disk.edit(slot,$('pname').value,$('start').valueAsNumber,$('end').valueAsNumber);refresh()})
-$('del').onclick=guard(()=>{disk.edit(slot,null);refresh()})
-$('saveDisk').onclick=guard(async()=>{const copy=disk.export();await GPT.open(copy,disk.sector);download('Veyra-copy.img',copy)})
-</script></html>
+</script><script src="disk-ui.js"></script><script src="editors.js"></script><script src="archive.js"></script><script src="explorer.js"></script></html>

@@ -1,15 +1,16 @@
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'veyra-'))
-const [exe,bios,fixture]=process.argv.slice(2)
-let image='Veyra-ARM64.img'
+const [exe,bios,fixture,arch]=process.argv.slice(2)
+const arm=arch==='arm32'
+let image=arm?'Veyra-ARM32.img':'Veyra-ARM64.img'
 const extra=[]
 if(fixture){
   const marker=fs.readFileSync(fixture)
-  const b=require('./image')(fs.readFileSync('EFI/BOOT/BOOTAA64.EFI'),fs.readFileSync('EFI/BOOT/MENU.BIN'),[marker])
+  const b=require('./image')(fs.readFileSync(arm?'EFI/BOOT/BOOTARM.EFI':'EFI/BOOT/BOOTAA64.EFI'),fs.readFileSync('EFI/BOOT/MENU.BIN'),[marker],arm)
   image=path.join(dir,'test.img')
   fs.writeFileSync(image,b)
   // Second volume has only a known path, absent from the theme.
-  const other=Buffer.from(require('./image')(marker,fs.readFileSync('EFI/BOOT/MENU.BIN')))
+  const other=Buffer.from(require('./image')(marker,fs.readFileSync('EFI/BOOT/MENU.BIN'),[],arm))
   other.write('DROID1     ',97*512+64)
   other.write('BOOT    EFI',98*512+64)
   const secondary=path.join(dir,'secondary.img')
@@ -17,7 +18,7 @@ if(fixture){
   extra.push('-drive','if=none,file='+secondary.replaceAll(',',',,')+',format=raw,readonly=on,id=other','-device','usb-storage,drive=other,bootindex=2')
 }
 const child=require('node:child_process').spawn(exe,[
-  '-machine','virt','-cpu','cortex-a72','-m','768','-bios',bios,'-L',path.dirname(bios),
+  '-machine',arm?'virt,highmem=off':'virt','-cpu',arm?'cortex-a7':'cortex-a72','-m','768','-bios',bios,'-L',path.dirname(bios),
   '-device','ramfb','-device','qemu-xhci','-device','usb-kbd','-net','none',
   '-drive','if=none,file='+image.replaceAll(',',',,')+',format=raw,readonly=on,id=vol',
   '-device','usb-storage,drive=vol,bootindex=1',...extra,'-display','none','-serial','none','-qmp','stdio'
@@ -56,7 +57,7 @@ async function test(){
   await sleep(1000)
   const second=await shot()
   if(second-first<0.08)throw Error('Selection never moved')
-  console.log('UEFI ARM64 menu OK. Highlight moved from',first,'to',second)
+  console.log(arm?'ARM32':'ARM64','UEFI menu OK. Highlight moved from',first,'to',second)
   if(fixture){
     await qmp('send-key',{keys:[{type:'qcode',data:'ret'}]})
     await sleep(900)

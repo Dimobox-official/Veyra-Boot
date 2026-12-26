@@ -23,7 +23,7 @@ const Veyra = (() => {
     function circle(x,y,r,col){ c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fillStyle=col; c.fill() }
     rect(0,0,360,720,0,bg)
     text('UEFI',25,38,12,ink+'aa',700)
-    circle(273,34,3,accent); text('ARM64',335,38,12,ink+'aa',700,'right')
+    circle(273,34,3,accent); text(model.arch||'ARM64',335,38,12,ink+'aa',700,'right')
     if(logo) {
       const k=104/Math.max(logo.width,logo.height)
       c.drawImage(logo,180-logo.width*k/2,135-logo.height*k/2,logo.width*k,logo.height*k)
@@ -59,17 +59,19 @@ const Veyra = (() => {
       text(i===2?'Вернуться в UEFI':(i===model.selected?'По умолчанию':'Вторая система'),96,y+56,12,color+'ac',500)
       if(on) line([[301,y+34],[307,y+40],[301,y+46]],color,2.5)
     }
-    text('↑  ↓   Выбор       Enter   Запуск',180,641,14,ink+'cf',600,'center')
+    rect(24,576,312,68,radius,accent+'20')
+    text('Дополнительно',180,616,18,accent,650,'center')
+    for(let i=0;i<3;i++)circle(52+i*7,610,2,accent)
     text(model.timeout?'После '+model.timeout+' с бездействия  ·  P отключает':'Автозапуск выключен',180,668,12,ink+'90',500,'center')
   }
   function encode(canvas,m,logo) {
     const bytes=new Uint8Array(256+360*720*12)
-    bytes.set([86,89,82,49,m.selected,m.timeout])
+    bytes.set([86,89,82,49,m.selected,m.timeout,1])
     if(![0,1].includes(m.selected)||!Number.isInteger(m.timeout)||m.timeout<0||m.timeout>60) throw Error('Проверь таймер и систему по умолчанию')
     if(m.paths[0].toLowerCase()===m.paths[1].toLowerCase()) throw Error('Пути должны отличаться')
     for(let i=0;i<2;i++){
       const p=m.paths[i]
-      if(p.length>100||!/^\\EFI\\(?:[a-zA-Z0-9_-]+\\)*[a-zA-Z0-9_-]+\.efi$/i.test(p)||!p.startsWith('\\EFI\\')||/^\\EFI\\BOOT\\BOOT(AA64|X64)\.EFI$/i.test(p)) throw Error('Путь '+(i+1)+' должен вести к другому .efi в \\EFI\\ без пробелов')
+      if(p.length>100||!/^\\EFI\\(?:[a-zA-Z0-9_-]+\\)*[a-zA-Z0-9_-]+\.efi$/i.test(p)||!p.startsWith('\\EFI\\')||/^\\EFI\\BOOT\\BOOT(AA64|ARM|X64)\.EFI$/i.test(p)) throw Error('Путь '+(i+1)+' должен вести к другому .efi в \\EFI\\ без пробелов')
       bytes.set(new TextEncoder().encode(p),16+104*i)
     }
     let off=256
@@ -90,4 +92,3 @@ const Veyra = (() => {
   return {defaults,draw,encode}
 })()
 if(typeof module!=='undefined') module.exports=Veyra
-

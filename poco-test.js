@@ -1,0 +1,46 @@
+'use strict'
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict'),path=require('node:path')
+;(async()=>{
+ const b=await chromium.launch({channel:'msedge',headless:true})
+ try{
+ const p=await b.newPage({isMobile:true,hasTouch:true,viewport:{width:360,height:800},deviceScaleFactor:4,offline:true})
+ p.setDefaultTimeout(5000)
+ const errors=[]
+ p.on('pageerror',err=>errors.push(String(err)))
+ await p.goto(require('node:url').pathToFileURL(path.resolve('Veyra-POCO-F6-Pro.html')).href)
+ await p.tap('#pause')
+ const session=await p.context().newCDPSession(p)
+ const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]})
+ for(const [width,height] of [[360,800],[800,360],[412,915],[915,412],[480,1067],[1067,480],[320,640],[640,320]]){
+   await p.setViewportSize({width,height})
+   await p.waitForTimeout(100)
+   const area=await p.locator('#choices').boundingBox()
+   assert(area.x>=0&&area.y>=0&&area.x+area.width<=width&&area.y+area.height<=height,'bounds '+width)
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow')
+   if(process.env.VEYRA_PREVIEWS&&[360,800].includes(width))await p.screenshot({path:path.join(process.env.VEYRA_PREVIEWS,'poco-'+width+'.png'),scale:'css'})
+   const x=area.x+area.width/2,y=area.y+area.height*.5
+   await touch('touchStart',x,y);await touch('touchMove',x-70,y);await touch('touchEnd')
+   assert(await p.locator('#choices button:nth-child(2)').evaluate(b=>b.classList.contains('on')),'swipe')
+   await p.tap('#choices button:nth-child(2)')
+   await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Windows 11'))
+   assert.match(await p.innerText('#notice'),/Windows 11/)
+   await p.tap('#choices button:first-child')
+   await p.tap('#more')
+   await p.locator('#moreTools .grid button').first().tap()
+   await p.locator('#moreTools .grid button').nth(2).tap()
+   assert.match(await p.innerText('#moreTools p'),/fastboot boot/)
+   await p.tap('#moreTools .back')
+   await p.locator('#moreTools .grid button').nth(3).tap()
+   const f=p.frameLocator('iframe')
+   await f.locator('#manager').waitFor({state:'visible'})
+   if(width===360)await f.locator('#openImages').setInputFiles('Veyra-ARM64.img')
+   await f.locator('#listing .entry').first().waitFor({state:'visible'})
+   await p.tap('#back')
+ }
+ await p.tap('#pause')
+ await p.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Ничего не запущено'),null,{timeout:7500})
+ assert.deepEqual(errors,[])
+ console.log('POCO offline: 8 viewports, swipe, touch, dual Recovery menu, Studio/FAT retained after rotation, timer passed.')
+ }finally{await b.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

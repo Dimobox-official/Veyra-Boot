@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1016"><title>Veyra Boot · POCO F6 Pro</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--lime:#b7fc7a;--ink:#f3f5fc;--muted:#a9b0c1}
+body{margin:0;background:#0d1016;color:var(--ink);font:16px/1.35 system-ui,sans-serif}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#home{margin:auto;min-height:100vh;min-height:100dvh;max-width:580px;padding:18px 6%;padding:max(16px,env(safe-area-inset-top)) max(6%,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(6%,env(safe-area-inset-left));display:grid;grid-template-rows:auto 1fr auto auto;gap:clamp(10px,2.1vh,28px);user-select:none;touch-action:pan-y}
+header,footer{font-size:13px;font-weight:600;color:var(--muted)}
+header{display:flex;align-items:center;justify-content:space-between}
+header b{font-size:11px;letter-spacing:1.6px;color:var(--lime);padding:6px 12px;border:1px solid #b7fc7a40;border-radius:20px}
+#brand{display:grid;justify-items:center;align-content:center;gap:8px;min-height:108px}
+#brand svg{width:clamp(70px,14vh,165px);height:auto}
+h1{font-size:clamp(30px,9vw,54px);line-height:1.15;letter-spacing:-.05em;margin:4px 0}
+#brand small{font-size:11px;letter-spacing:2px;color:var(--muted)}
+#choices{display:grid;gap:clamp(8px,1.35vh,16px);touch-action:none}
+#choices button{display:flex;text-align:left;align-items:center;gap:16px;padding:10px clamp(14px,5vw,25px);background:#1b1e26;border-radius:clamp(14px,4.6vw,24px);min-height:clamp(60px,10vh,100px);font-size:clamp(17px,5vw,23px);font-weight:650;transition:background .15s,color .15s}
+#choices svg{width:29px;height:29px;flex:none;fill:currentColor}
+#choices small{display:block;font-weight:500;opacity:.72;font-size:13px}
+#choices .on{background:var(--lime);color:#15200f}
+#choices .on:after{content:"›";margin-left:auto;font-size:25px}
+#choices #more{background:#1c2a22;color:var(--lime);min-height:clamp(54px,8vh,80px)}
+footer{text-align:center;min-height:70px;display:grid;align-content:center;gap:5px}
+#pause{color:var(--lime);min-height:36px;font-weight:650}
+#bar{height:3px;border-radius:3px;background:var(--lime);transform-origin:left}
+#local{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr;background:#101217;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#local[hidden]{display:none}
+#local button{min-height:48px;color:var(--lime);font-weight:600}
+iframe{width:100%;height:100%;min-height:0;border:0}
+@media (orientation:landscape){
+ #home{max-width:1190px;grid-template-columns:45% 1fr;grid-template-rows:auto 1fr auto;gap:8px 4%;padding:12px 4%;padding: max(10px,env(safe-area-inset-top)) max(4%,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(4%,env(safe-area-inset-left))}
+ #choices{grid-area:1/2/4/3;align-self:center;gap:clamp(6px,2vh,18px)}
+ #choices button,#choices #more{min-height:clamp(54px,18vh,108px);padding:6px 14px;font-size:clamp(16px,4.4vh,24px);gap:10px}
+ #choices small{font-size:12px}
+ #brand svg{width:clamp(58px,19vh,160px)}
+ h1{font-size:clamp(27px,8vh,52px)}
+ header{font-size:12px}
+ footer{min-height:60px;font-size:12px}
+}
+@media(max-height:360px){#brand{gap:4px}#choices button{line-height:1.15}#pause{min-height:28px}}
+@media(prefers-reduced-motion:reduce){#choices button{transition:none}}
+</style></head>
+<body>
+<main id=home>
+<header><b>ДЕМО</b><span>POCO F6 Pro · ARM64</span></header>
+<div id=brand><svg viewBox="0 0 112 76" aria-hidden="true"><path fill="#f3f5fc" d="M0 0h28l28 50-15 25z"/><path fill="#b7fc7a" d="M84 0h28L68 76H45zM56 0h19L56 33 46 16z"/></svg><h1>Veyra Boot</h1><small>ВЫБОР СИСТЕМЫ</small></div>
+<div id=choices>
+<button class=on><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 18a10 10 0 0 1 4.7-8.5L4 5l1.2-.7L8 9q4-1.6 8 0l2.8-4.7L20 5l-2.7 4.5A10 10 0 0 1 22 18zm5-4a1 1 0 1 0 2 0 1 1 0 1 0-2 0m8 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/></svg><span>Android<small>По умолчанию</small></span></button>
+<button><svg viewBox="0 0 24 24"><path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></svg><span>Windows 11<small>Вторая система</small></span></button>
+<button><svg viewBox="0 0 24 24"><path d="M20 4v11H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Выход<small>Вернуться в UEFI</small></span></button>
+<button id=more><svg viewBox="0 0 24 24"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>Дополнительно</button>
+</div>
+<footer><span id=notice role=status>Свайп для выбора. Повторный тап для проверки.</span><button id=pause>Таймер · 5 с — пауза</button><div id=bar></div></footer>
+</main>
+<div id=local hidden><button id=back>‹  Вернуться в меню POCO F6 Pro</button><iframe title="Veyra Studio"></iframe></div>
+<script src="extras.js"></script>
+<script>
+'use strict'
+const get=id=>document.getElementById(id),choices=get('choices'),buttons=[...choices.children]
+const names=['Android','Windows 11','Выход']
+let active=0,deadline=0,paused=false,start=null,dragged=false
+function refresh(){
+ const ms=deadline?Math.max(0,deadline-performance.now()):0
+ if(deadline&&!ms){finish(0);return}
+ get('bar').style.transform='scaleX('+(ms/5000)+')'
+ get('pause').textContent=deadline?'Android через '+Math.ceil(ms/1000)+' с · Пауза':'Повторить отсчёт'
+}
+function select(i){
+ active=(i+3)%3
+ buttons.slice(0,3).forEach((b,j)=>{b.classList.toggle('on',j===active);b.setAttribute('aria-pressed',j===active)})
+ get('notice').textContent='Свайп для выбора. Повторный тап для проверки.'
+ deadline=paused?0:performance.now()+5000;refresh()
+}
+function finish(i){
+ paused=true;select(i);get('notice').textContent='Демо · '+names[i]+'. Ничего не запущено.'
+}
+get('pause').onclick=()=>{paused=!!deadline;select(active)}
+function activate(i){
+ if(i===3){paused=true;deadline=0;refresh();moreTools(false,()=>select(active));return}
+ if(i===active)finish(i);else select(i)
+}
+buttons.forEach((b,i)=>b.onclick=e=>{if(e.detail===0)activate(i)})
+choices.addEventListener('touchend',e=>e.preventDefault(),{passive:false})
+choices.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ start=[e.clientX,e.clientY,buttons.indexOf(e.target.closest('button'))];dragged=false;deadline=0
+ e.target.closest('button')?.setPointerCapture(e.pointerId)
+}
+choices.onpointerup=e=>{
+ if(!start||!e.isPrimary)return
+ const x=start[0]-e.clientX,y=start[1]-e.clientY,t=Math.abs(x)>Math.abs(y)?x:y
+ const index=start[2];start=null;dragged=Math.abs(t)>13
+ if(dragged)select(active+(Math.abs(t)>=36?Math.sign(t):0))
+ else if(index>=0)activate(index)
+ else select(active)
+}
+choices.onpointercancel=()=>{start=null;dragged=true;select(active)}
+document.onkeydown=e=>{
+ if(!get('local').hidden||get('moreTools'))return
+ if(e.key==='ArrowDown'||e.key==='ArrowRight')select(active+1)
+ if(e.key==='ArrowUp'||e.key==='ArrowLeft')select(active-1)
+ if(e.code==='KeyT')get('more').click()
+ if(e.code==='KeyP')get('pause').click()
+}
+const local=get('local'),frame=document.querySelector('iframe')
+window.openStudioTool=(tab,id)=>{
+ local.hidden=false;get('home').hidden=true
+ function open(){
+   const doc=frame.contentDocument
+   doc.querySelectorAll('nav button')[tab].click()
+   doc.getElementById(id).scrollIntoView({block:'center'})
+ }
+ if(!frame.hasAttribute('srcdoc')){frame.onload=open;frame.srcdoc=__STUDIO__}
+ else open()
+}
+get('back').onclick=()=>{local.hidden=true;get('home').hidden=false;select(active)}
+select(0);setInterval(refresh,100)
+</script></body></html>

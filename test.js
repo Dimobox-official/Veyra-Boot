@@ -2,6 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const GPT=require('./gpt')
 const BootCheck=require('./boot-check')
+const Formats=require('./formats')
 function sample(size){
   const b=Buffer.alloc(size*256)
   b[450]=238;b[510]=85;b[511]=170
@@ -23,6 +24,13 @@ async function test(){
     b.write('AVBf',b.length-64)
     const r=await BootCheck.inspect(new Blob([b]))
     assert.equal(r.version,v);assert(r.footer)
+    await assert.rejects(BootCheck.edit(new Blob([b]),'test'))
+    b.fill(0,b.length-64)
+    const changed=await BootCheck.edit(new Blob([b]),'a'.repeat(700),v<3?'board':'')
+    const reread=await BootCheck.inspect(changed)
+    assert.equal(reread.cmdline,'a'.repeat(700))
+    assert.deepEqual(Buffer.from(await changed.slice(r.page).arrayBuffer()),b.subarray(r.page))
+    await assert.rejects(BootCheck.edit(new Blob([b]),'b'.repeat(1536)))
     await assert.rejects(BootCheck.inspect(new Blob([b.subarray(0,2000)])))
     b.writeUInt32LE(0,8)
     await assert.rejects(BootCheck.inspect(new Blob([b])))
@@ -37,6 +45,34 @@ async function test(){
   }
   console.log('Android boot v0-v4, truncated, non-boot and five SoC identification tests passed.')
   assert.equal(GPT.crc(Buffer.from('123456789')),0xcbf43926)
+  for(const sector of [512,4096]){
+    const g=await GPT.create(128,sector),unit=1048576/sector
+    const left=g.edit(-1,'Android',unit,33*unit-1,{type:'android',fs:'ext4',label:'Android'})
+    const right=g.edit(-1,'Windows',33*unit,65*unit-1,{type:'windows',fs:'FAT16',label:'WINDOWS'})
+    const original=g.export()
+    const reopened=await GPT.open(original,sector)
+    assert.equal(reopened.layout()[0].type,'android')
+    assert.equal(await Formats.identify(reopened.partition(left)),'ext4')
+    assert.equal(await Formats.identify(reopened.partition(right)),'FAT16')
+    const merge={type:'linux',fs:'ext4',merge:true}
+    assert.throws(()=>g.edit(left,'bad',unit,65*unit-1,{...merge,fs:'FAT16',label:'X'.repeat(12)}))
+    assert.equal(g.list().length,2)
+    g.edit(left,'Linux',unit,65*unit-1,merge)
+    assert.equal(g.list().length,1)
+    assert.equal(g.partition(left).size,64*1048576)
+    assert.equal((await GPT.open(g.export(),sector)).layout()[0].type,'linux')
+    g.undo();assert.equal(g.list().length,2)
+    g.redo();assert.equal(g.list().length,1)
+    g.edit(left,null);assert.equal(g.list().length,0)
+    g.undo();assert.equal(g.list().length,1)
+    assert.equal((await GPT.open(original,sector)).list().length,2)
+    g.edit(-1,'gap',66*unit,g.last,{type:'efi'})
+    assert.throws(()=>g.edit(left,'bad',unit,g.last,merge))
+    assert.equal(g.list().length,2)
+    assert.equal(await Formats.identify(Formats.format('FAT32',320*1048576,sector,unit,'ESP')),'FAT32')
+    assert.throws(()=>Formats.format('FAT32',2*1048576,sector,unit))
+  }
+  console.log('New GPT, format, merge, rollback, undo/redo and reopen passed.')
   for(const s of [512,4096]){
     const source=sample(s),file=new Blob([source]),g=await GPT.open(file,s)
     g.edit(-1,'ОС',34,60);g.edit(-1,'data',61,100)

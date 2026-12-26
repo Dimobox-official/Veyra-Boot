@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veyra • Тест экрана CRO-U00</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1016;color:#edf2fa;text-align:center;font:14px Arial,sans-serif}
+html,body{height:100%;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+#box{position:relative;flex:none;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#stamp,#notice{position:absolute;background:#0d1016;color:#b7fc7a;line-height:1.35}
+#stamp{top:0;left:0;width:100%;height:8%;display:flex;align-items:center;justify-content:center}
+#notice{bottom:0;width:100%;padding:0 2% 1%;height:10.4%;display:flex;align-items:center;justify-content:center}
+.wide #stamp{width:50%;height:15%}
+.wide #notice{width:50%;height:23%;bottom:2%;padding:0 2%}
+#line{position:absolute;height:4px;background:#b7fc7a;bottom:0;left:0}
+</style></head>
+<body><div id="box"><canvas width="360" height="720" aria-label="Демонстрация меню"></canvas>
+<div id="stamp">ДЕМО • ARM32 • CRO-U00</div>
+<div id="notice"></div><div id="line"></div></div>
+<script src="extras.js"></script>
+<script>
+(function(){
+var box=document.getElementById('box'),notice=document.getElementById('notice'),line=document.getElementById('line')
+var ctx=document.querySelector('canvas').getContext('2d'),src=atob('__THEME__'),offset=256,frames=[],selected=0,start=null,deadline=0
+var names=['Android','Windows 11','Выход']
+var wide=false,source=document.createElement('canvas'),canvas=ctx.canvas
+source.width=360;source.height=720
+function word(p){return src.charCodeAt(p)+256*src.charCodeAt(p+1)}
+for(var n=0;n<3;n++){
+ var img=ctx.createImageData(360,720),i=0
+ while(i<img.data.length){
+  var count=word(offset),v=word(offset+2);offset+=4
+  if(!count||i+count*4>img.data.length)throw Error('Theme')
+  while(count--){
+   img.data[i++]=(v>>11)*255/31;img.data[i++]=((v>>5)&63)*255/63
+   img.data[i++]=(v&31)*255/31;img.data[i++]=255
+  }
+ }
+ frames.push(img)
+}
+var bg='rgb('+Array.prototype.slice.call(frames[0].data,0,3).join(',')+')'
+document.body.style.background=notice.style.background=document.getElementById('stamp').style.background=bg
+function paint(){
+ source.getContext('2d').putImageData(frames[selected],0,0)
+ if(!wide){ctx.putImageData(frames[selected],0,0);return}
+ ctx.clearRect(0,0,720,384)
+ ctx.drawImage(source,0,0,360,288,0,0,360,288)
+ ctx.drawImage(source,0,288,360,368,360,8,360,368)
+}
+function resize(){
+ var width=document.documentElement.clientWidth,height=document.documentElement.clientHeight
+ wide=width>height
+ var w=wide?Math.floor(Math.min(width/15,height/8))*15:Math.floor(Math.min(width,height/2))
+ box.className=wide?'wide':''
+ box.style.width=w+'px';box.style.height=(wide?w*8/15:w*2)+'px'
+ box.style.fontSize=Math.max(11,w/(wide?44:22))+'px'
+ canvas.width=wide?720:360;canvas.height=wide?384:720
+ if(start){start=null;deadline=Date.now()+5000}
+ paint()
+}
+function select(i){
+ selected=(i+3)%3;paint()
+ notice.textContent='Свайп для выбора. Повторный тап показывает результат.'
+ deadline=Date.now()+5000;line.style.width='0%'
+}
+ function result(i){
+ selected=i;paint();deadline=0;line.style.width='0%'
+ notice.textContent='Демо • '+names[i]+'. Ничего не запущено. Свайп для повтора.'
+}
+function begin(x,y){start=[x,y];deadline=0;line.style.width='0%'}
+function end(x,y){
+ if(!start)return
+ var dx=start[0]-x,dy=start[1]-y;start=null
+ var t=(Math.abs(dx)>Math.abs(dy)?dx:dy)*canvas.width/box.clientWidth
+ if(Math.abs(t)>=45){select(selected+(t>0?1:-1));return}
+ var rect=box.getBoundingClientRect(),a=(x-rect.left)*canvas.width/rect.width,b=(y-rect.top)*canvas.height/rect.height
+ if(wide){a-=360;b+=280}
+ if(Math.abs(t)<15&&a>=24&&a<336&&b>=576&&b<644){moreTools(false,function(){select(selected)});return}
+ if(Math.abs(t)<15&&a>=24&&a<336)for(var j=0;j<3;j++){
+   if(b>=300+92*j&&b<380+92*j){if(j===selected)result(j);else select(j);return}
+ }
+ select(selected)
+}
+box.addEventListener('touchstart',function(e){e.preventDefault();var p=e.touches[0];begin(p.clientX,p.clientY)},false)
+box.addEventListener('touchend',function(e){e.preventDefault();var p=e.changedTouches[0];end(p.clientX,p.clientY)},false)
+box.addEventListener('touchcancel',function(){start=null;select(selected)},false)
+box.onmousedown=function(e){begin(e.clientX,e.clientY)}
+window.onmouseup=function(e){end(e.clientX,e.clientY)}
+window.onresize=resize;resize();select(0)
+setInterval(function(){if(!deadline)return;var ms=deadline-Date.now();if(ms<=0)result(0);else line.style.width=(100-ms/50)+'%'},100)
+})()
+</script></body></html>

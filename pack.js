@@ -2,8 +2,15 @@ const fs=require('node:fs'),volume=require('./image')
 const read=p=>fs.readFileSync(p)
 const efi=read('EFI/BOOT/BOOTAA64.EFI'),theme=read('EFI/BOOT/MENU.BIN')
 let html=read('studio.html').toString()
-for(const src of ['theme.js','image.js','gpt.js','boot-check.js']){
+for(const src of ['theme.js','image.js','formats.js','gpt.js','boot-check.js','disk-ui.js','editors.js','archive.js','explorer.js','extras.js']){
   html=html.replace('<script src="'+src+'"></script>',()=>'<script>\n'+read(src)+'\n</script>')
 }
-fs.writeFileSync('Veyra.html',html.replace('__BINARY__',efi.toString('base64')))
+const arm=read('EFI/BOOT/BOOTARM.EFI')
+fs.writeFileSync('Veyra-CRO-U00.html',read('preview-template.html').toString().replace('__THEME__',theme.toString('base64')).replace('<script src="extras.js"></script>',()=>'<script>\n'+read('extras.js')+'\n</script>'))
+fs.writeFileSync('Veyra.html',html.replace('__BINARY__',efi.toString('base64')).replace('__ARM32__',arm.toString('base64')))
+fs.writeFileSync('Veyra-ARM32.img',volume(arm,theme,[],true))
 fs.writeFileSync('Veyra-ARM64.img',volume(efi,theme))
+const studio=JSON.stringify(read('Veyra.html').toString()).replaceAll('<','\\u003c')
+fs.writeFileSync('Veyra-POCO-F6-Pro.html',read('poco-template.html').toString()
+  .replace('<script src="extras.js"></script>',()=>'<script>\n'+read('extras.js')+'\n</script>')
+  .replace('__STUDIO__',()=>studio))

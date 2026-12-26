@@ -2,6 +2,7 @@
 
 u32 pixels[HEIGHT][WIDTH] __attribute__((aligned(4096)));
 static Disk disks[MAX_DISKS];
+static struct {Header header;void *fn[14];} runtime;
 static u8 raw[LIMIT], area[2][LIMIT] __attribute__((aligned(4096)));
 
 static bool relocate(u8 *base,u32 size,u32 rva,u32 len,u64 delta){
@@ -86,7 +87,10 @@ static void setup(void){
     boot.fn[22]=load;boot.fn[23]=launch;boot.fn[28]=stall;boot.fn[29]=ok;
     boot.fn[32]=protocol;boot.fn[36]=handles;boot.fn[37]=locate;
     seal(&boot.header,0x56524553544f4f42ULL,sizeof(boot));
-    system_table=(System){.vendor=(const u16*)u"Veyra",.revision=3,.in_handle=keyboard,.in=keyboard,
+    for(unsigned i=0;i<14;i++)runtime.fn[i]=unsupported;
+    runtime.fn[10]=power;
+    seal(&runtime.header,0x56524553544e5552ULL,sizeof(runtime));
+    system_table=(System){.vendor=linux_launcher()?(const u16*)u"Veyra Lab":(const u16*)u"Veyra",.revision=4,.runtime=&runtime,.in_handle=keyboard,.in=keyboard,
         .out_handle=console,.out=console,.err_handle=console,.err=console,.boot=&boot};
     seal(&system_table.header,0x5453595320494249ULL,sizeof(system_table));
     for(unsigned i=0;i<part_count;i++){
@@ -100,7 +104,7 @@ static void setup(void){
     }
 }
 void firmware_main(void){
-    print("Veyra firmware 0.3 / virt ARM64\r\n");
+    print("Veyra firmware 0.4 / virt ARM64\r\n");
     if(!init_display()){print("ramfb unavailable\r\n");return;}
     unsigned n=init_disks(disks);
     print("VirtIO disks: ");number(n);print("\r\n");

@@ -15,11 +15,11 @@ $fields=[ordered]@{}
 foreach($key in @('ro.product.device','ro.product.model','ro.product.cpu.abilist','ro.board.platform','ro.soc.manufacturer','ro.soc.model','ro.boot.hardware','ro.boot.flash.locked','ro.boot.verifiedbootstate','ro.boot.slot_suffix','ro.build.ab_update','ro.boot.dynamic_partitions','ro.boot.boot_devices','ro.lineage.version','ro.lineage.build.version','ro.build.version.release','ro.build.version.security_patch','ro.build.display.id','ro.build.version.incremental')){
     $fields[$key]=Read-AndroidShell -Arguments @('getprop',$key)
 }
-$profile=$profiles | Where-Object { $_.device -ceq $fields['ro.product.device'] -and $_.arch -in ($fields['ro.product.cpu.abilist'] -split ',') } | Select-Object -First 1
+$matched=$profiles | Where-Object { ($_.device -eq $fields['ro.product.device'] -or ($_.device -eq 'CRO-U00' -and $fields['ro.product.model'] -match '(^| )CRO-U00$')) -and $_.arch -in ($fields['ro.product.cpu.abilist'] -split ',') } | Select-Object -First 1
 $partitions=try { Read-AndroidShell -Arguments @('cat','/proc/partitions') } catch { 'unavailable' }
 [ordered]@{
     properties=$fields
-    matchedProfile=$profile
+    matchedProfile=$matched
     arm64Reported=('arm64-v8a' -in ($fields['ro.product.cpu.abilist'] -split ','))
     uefi='Unknown. Android properties cannot verify UEFI application support.'
     partitions=$partitions

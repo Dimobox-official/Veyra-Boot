@@ -1,7 +1,7 @@
 'use strict'
 // FAT16 volume. Keep the FAT length fixed and scale the cluster size.
-function volume(efi,theme,targets=[]) {
-  const files=[['BOOTAA64EFI',efi,2],['MENU    BIN',theme,3]]
+function volume(efi,theme,targets=[],arm32=false) {
+  const files=[[arm32?'BOOTARM EFI':'BOOTAA64EFI',efi,2],['MENU    BIN',theme,3]]
   for(let i=0;i<2;i++){
     if(!targets[i])continue
     const data=targets[i]
@@ -17,7 +17,7 @@ function volume(efi,theme,targets=[]) {
     if(name==='MENU    BIN')continue
     const pe=new DataView(data.buffer,data.byteOffset,data.byteLength)
     const offset=data.length>=64?pe.getUint32(60,true):0
-    if(offset<64||offset+94>data.length||pe.getUint16(0,true)!==0x5a4d||pe.getUint32(offset,true)!==17744||pe.getUint16(offset+4,true)!==0xaa64||pe.getUint16(offset+24,true)!==0x20b||pe.getUint16(offset+92,true)!==10) throw Error('Нужен EFI ARM64 • '+name)
+    if(offset<64||offset+94>data.length||pe.getUint16(0,true)!==0x5a4d||pe.getUint32(offset,true)!==17744||pe.getUint16(offset+4,true)!==(arm32?0x1c2:0xaa64)||pe.getUint16(offset+24,true)!==(arm32?0x10b:0x20b)||pe.getUint16(offset+92,true)!==10) throw Error('Нужен EFI '+(arm32?'ARM32':'ARM64')+' • '+name)
   }
   let spc=1
   while(files.reduce((n,f)=>n+Math.ceil(f[1].length/(512*spc)),2)>8192-Math.ceil(97/spc))spc*=2

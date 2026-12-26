@@ -26,7 +26,7 @@ const BootCheck=(()=>{
       slot:['_a','_b'].includes(slot)?'boot'+slot:'не определён',
       locked:val('ro.boot.flash.locked')||'неизвестно',
       verified:val('ro.boot.verifiedbootstate')||'неизвестно',
-      port:id==='sweet'?'sweet • аппаратный порт Veyra отсутствует':'нет проверенного порта Veyra'
+      port:/\bCRO-U00\b/i.test(id+' '+val('ro.product.model'))?'CRO-U00 • 480 × 854 • ARM32 • аппаратного порта нет':id==='sweet'?'sweet • аппаратный порт Veyra отсутствует':'нет проверенного порта Veyra'
     }
   }
   async function inspect(file){
@@ -63,8 +63,25 @@ const BootCheck=(()=>{
     if(min>file.size)reject('Образ обрезан или заголовок повреждён.')
     const tail=new Uint8Array(await file.slice(-64).arrayBuffer())
     const footer=String.fromCharCode(...tail.slice(0,4))==='AVBf'
-    return {version,page,kernel,ramdisk,footer,size:file.size}
+    const readz=(i,n)=>ascii(i,n).split('\0')[0]
+    const cmdline=modern?readz(44,1536):readz(64,512)+readz(608,1024)
+    const signed=footer||(version===4&&u32(1580)>0)
+    return {version,page,kernel,ramdisk,footer,signed,cmdline,board:modern?'':readz(48,16),size:file.size}
   }
-  return {phone,inspect}
+  async function edit(file,cmdline,board=''){
+    const h=await inspect(file),old=h.version<3
+    if(h.signed)throw Error('Обнаружена подпись или AVB. Доступен только просмотр.')
+    if(!/^[\x20-\x7e]{0,1535}$/.test(cmdline)||!/^[\x20-\x7e]{0,15}$/.test(board))throw Error('Нужен печатный ASCII. До 1535 символов строки и 15 символов платы.')
+    const page=new Uint8Array(await file.slice(0,h.page).arrayBuffer())
+    const write=(offset,n,s)=>{page.fill(0,offset,offset+n);page.set(new TextEncoder().encode(s),offset)}
+    if(old){
+      write(48,16,board);write(64,512,cmdline.slice(0,512));write(608,1024,cmdline.slice(512))
+    }else write(44,1536,cmdline)
+    const out=new Blob([page,file.slice(h.page)])
+    const check=await inspect(out)
+    if(check.cmdline!==cmdline||out.size!==file.size||check.board!==(old?board:''))throw Error('Ошибка проверки заголовка')
+    return out
+  }
+  return {phone,inspect,edit}
 })()
 if(typeof module!=='undefined')module.exports=BootCheck

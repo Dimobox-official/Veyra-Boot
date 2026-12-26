@@ -35,6 +35,24 @@ u64 micros(void){
     return (t/hz)*1000000+((t%hz)*1000000)/hz;
 }
 static void cfg_read(u8 *out,unsigned n){while(n--)*out++=REG(u8,CFG);}
+bool linux_launcher(void){
+    u8 entry[64];
+    REG(u16,CFG+8)=__builtin_bswap16(0x19);
+    cfg_read(entry,4);
+    u32 count=be32(get32(entry));
+    for(unsigned i=0;i<count && i<512;i++){
+        cfg_read(entry,sizeof(entry));
+        if(!memcmp(entry+8,"opt/veyra/lab",14))return true;
+    }
+    return false;
+}
+void power(u32 kind){
+    print(kind==2?"System off\r\n":"System reset\r\n");
+    // QEMU virt exposes PSCI through HVC when virtualization is disabled.
+    register u64 function __asm__("x0")=kind==2?0x84000008u:0x84000009u;
+    __asm__ volatile ("hvc #0":"+r"(function)::"memory");
+    for(;;)__asm__ volatile("wfe");
+}
 bool init_display(void){
     u8 entry[64];
     REG(u16,CFG+8)=__builtin_bswap16(0x19);
