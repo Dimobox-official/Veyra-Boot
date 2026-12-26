@@ -12,7 +12,7 @@ function Read-AndroidShell([string[]]$Arguments) {
     return ($lines -join [Environment]::NewLine).Trim()
 }
 $fields=[ordered]@{}
-foreach($key in @('ro.product.device','ro.product.model','ro.product.cpu.abilist','ro.board.platform','ro.boot.hardware','ro.boot.flash.locked','ro.boot.verifiedbootstate','ro.boot.slot_suffix','ro.build.ab_update','ro.boot.dynamic_partitions','ro.boot.boot_devices')){
+foreach($key in @('ro.product.device','ro.product.model','ro.product.cpu.abilist','ro.board.platform','ro.soc.manufacturer','ro.soc.model','ro.boot.hardware','ro.boot.flash.locked','ro.boot.verifiedbootstate','ro.boot.slot_suffix','ro.build.ab_update','ro.boot.dynamic_partitions','ro.boot.boot_devices','ro.lineage.version','ro.lineage.build.version','ro.build.version.release','ro.build.version.security_patch','ro.build.display.id','ro.build.version.incremental')){
     $fields[$key]=Read-AndroidShell -Arguments @('getprop',$key)
 }
 $profile=$profiles | Where-Object { $_.device -ceq $fields['ro.product.device'] -and $_.arch -in ($fields['ro.product.cpu.abilist'] -split ',') } | Select-Object -First 1

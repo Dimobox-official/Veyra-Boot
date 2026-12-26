@@ -2,3 +2,9 @@
 .zig-cache/
 zig-out/
 node_modules/
+firmware/*.o
+firmware/*.elf
+firmware/*.bin
+Veyra-Boot-*.zip
+phone.json
+fixture.efi

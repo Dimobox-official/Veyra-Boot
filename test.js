@@ -1,6 +1,7 @@
 'use strict'
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const GPT=require('./gpt')
+const BootCheck=require('./boot-check')
 function sample(size){
   const b=Buffer.alloc(size*256)
   b[450]=238;b[510]=85;b[511]=170
@@ -14,6 +15,27 @@ function sample(size){
   return b
 }
 async function test(){
+  for(let v=0;v<=4;v++){
+    const b=Buffer.alloc(16384)
+    b.write('ANDROID!');b.writeUInt32LE(1024,8);b.writeUInt32LE(v,40)
+    if(v<3)b.writeUInt32LE(2048,36)
+    if(v)b.writeUInt32LE([0,1648,1660,1580,1584][v],v<3?1644:20)
+    b.write('AVBf',b.length-64)
+    const r=await BootCheck.inspect(new Blob([b]))
+    assert.equal(r.version,v);assert(r.footer)
+    await assert.rejects(BootCheck.inspect(new Blob([b.subarray(0,2000)])))
+    b.writeUInt32LE(0,8)
+    await assert.rejects(BootCheck.inspect(new Blob([b])))
+  }
+  for(const name of ['Veyra-ARM64.img','EFI/BOOT/BOOTAA64.EFI']){
+    await assert.rejects(BootCheck.inspect(new Blob([fs.readFileSync(name)])))
+  }
+  for(const [soc,family] of [['sm7150','Qualcomm'],['mt6893','MediaTek'],['kirin990','HiSilicon'],['exynos2100','Samsung'],['ums512','Unisoc']]){
+    const p=BootCheck.phone({properties:{'ro.board.platform':soc}})
+    assert(p.family.includes(family))
+    assert.equal(p.port,'нет проверенного порта Veyra')
+  }
+  console.log('Android boot v0-v4, truncated, non-boot and five SoC identification tests passed.')
   assert.equal(GPT.crc(Buffer.from('123456789')),0xcbf43926)
   for(const s of [512,4096]){
     const source=sample(s),file=new Blob([source]),g=await GPT.open(file,s)

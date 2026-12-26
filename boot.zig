@@ -52,6 +52,15 @@ fn cards(pixels: []Pixel, list: *const List, page: usize, focus: usize) void {
         const ink = rgb(0x8410);
         printLabel(pixels, 78, 584, "LEFT RIGHT  PAGE", ink, 2);
     }
+    if (list.android + list.vendor + list.ntfs != 0) {
+        var buf: [36]u8 = undefined;
+        const msg = std.fmt.bufPrint(&buf, "BOOT {d}  VND {d}  NTFS {d}", .{ list.android, list.vendor, list.ntfs }) catch return;
+        if (msg.len <= 29) {
+            const bg = pixels[0];
+            const color = if (@as(usize, bg.red) + bg.green + bg.blue > 380) rgb(0x1082) else rgb(0xffff);
+            printLabel(pixels, (W - msg.len * 12) / 2, 689, msg, color, 2);
+        }
+    }
 }
 const W = 360;
 const H = 720;
@@ -143,11 +152,17 @@ const Screen = struct {
         if (w < 120) return error.Small;
         return .{ .g = g, .x = (sw - w) / 2, .y = (sh - 2 * w) / 2, .w = w, .h = w * 2 };
     }
-    fn draw(s: Screen, frame: []const u8, list: *const List, page: usize, focus: usize) !void {
+    fn draw(s: Screen, frame: []const u8, list: *const List, page: usize, focus: usize, idle: ?usize, seconds: usize) !void {
         const src = try pool.alloc(Pixel, W * H);
         defer pool.free(src);
         decode(frame, src);
         cards(src, list, page, focus);
+        for (650..687) |y| @memset(src[y * W ..][0..W], src[0]);
+        const bg = src[0];
+        const ink = if (@as(usize, bg.red) + bg.green + bg.blue > 380) rgb(0x1082) else rgb(0xffff);
+        var buffer: [32]u8 = undefined;
+        const msg = if (idle) |i| try std.fmt.bufPrint(&buffer, "IDLE {d} S   BOOT {d}", .{ seconds, i + 1 }) else "AUTO OFF";
+        printLabel(src, (W - msg.len * 12) / 2, 658, msg, ink, 2);
         try s.g.blt(src.ptr, .blt_video_fill, 0, 0, 0, 0, s.g.mode.info.horizontal_resolution, s.g.mode.info.vertical_resolution, 0).err();
         const strip = try pool.alloc(Pixel, s.w * 32);
         defer pool.free(strip);
@@ -192,6 +207,12 @@ fn launch(dev: U.Handle, path: [:0]const u16) !void {
     }
     try bs.startImage(child.?, null, null).err();
 }
+fn defaultItem(list: *const List, dev: U.Handle, index: usize) ?usize {
+    for (list.found[0..list.count], 0..) |it, i| {
+        if (it.configured == index and it.dev == dev) return i;
+    }
+    return null;
+}
 fn run() !void {
     const image = try bs.openProtocolSt(P.LoadedImage, U.handle);
     const dev = image.device_handle orelse return error.Device;
@@ -206,34 +227,38 @@ fn run() !void {
     var page: usize = 0;
     const input = U.system_table.con_in;
     const touch = locate(P.AbsolutePointer);
-    var selected: usize = 0;
-    var ticks: usize = 0;
-    var auto = false;
-    for (list.found[0..list.count], 0..) |it, i| {
-        if (it.configured == t.selected and it.dev == dev) {
-            selected = i;
-            auto = t.seconds > 0;
-            break;
-        }
-    }
-    if (input == null and touch == null and !auto) return error.Input;
+    var idle = defaultItem(&list, dev, t.selected);
+    var selected: usize = idle orelse 0;
+    if (t.seconds == 0) idle = null;
+    if (input == null and touch == null and idle == null) return error.Input;
+    var event: U.Event = undefined;
+    const timer = bs.createEvent(0x80000000, 0, null, null, &event) == .success;
+    defer if (timer) {
+        _ = bs.closeEvent(event);
+    };
     _ = bs.setWatchdogTimer(0, 0, 0, null);
     var pressed = false;
     while (true) {
         const screen = try Screen.init(locate(G) orelse return error.Display);
         const pages = @max(1, (list.count + 1) / 2);
         const single = page * 2 + 1 >= list.count;
-        try screen.draw(t.frames[selected], &list, page, selected);
+        try screen.draw(t.frames[selected], &list, page, selected, idle, t.seconds);
+        var ticks: usize = 0;
+        const timed = idle != null and timer and bs.setTimer(event, .timer_relative, 10000000 * t.seconds) == .success;
         var boot = false;
         while (!boot) {
             _ = bs.stall(20000);
             if (input) |in| {
                 var key: P.SimpleTextInput.Key.Input = undefined;
                 if (in.readKeyStroke(&key) == .success) {
-                    auto = false;
                     if (key.scan_code == 23 or key.unicode_char == 27) return;
+                    if (key.unicode_char == 'p' or key.unicode_char == 'P') {
+                        idle = null;
+                        break;
+                    }
                     if (key.unicode_char == 'r' or key.unicode_char == 'R') {
                         list.refresh(dev, paths);
+                        idle = if (t.seconds > 0) defaultItem(&list, dev, t.selected) else null;
                         page = 0;
                         selected = 0;
                         break;
@@ -260,7 +285,6 @@ fn run() !void {
                     const was = pressed;
                     pressed = state.active_buttons.touch_active;
                     if (pressed and !was) {
-                        auto = false;
                         if (screen.hit(p, state)) |index| {
                             if (index == 1 and single) break;
                             if (index != selected) {
@@ -276,17 +300,23 @@ fn run() !void {
                     }
                 }
             }
-            if (auto) {
+            if (idle) |index| {
+                if (pressed) continue;
                 ticks += 1;
-                if (ticks % 5 == 0) screen.bar(ticks, 50 * t.seconds);
-                if (ticks >= 50 * t.seconds) boot = true;
+                if (ticks % 5 == 0) screen.bar(@min(ticks, 50 * t.seconds), 50 * t.seconds);
+                if (if (timed) bs.checkEvent(event) == .success else ticks >= 50 * t.seconds) {
+                    page = index / 2;
+                    selected = index % 2;
+                    boot = true;
+                }
             }
         }
         if (!boot) continue;
         if (selected == 2) return;
-        auto = false;
+        idle = null;
         if (list.count == 0) {
             list.refresh(dev, paths);
+            if (t.seconds > 0) idle = defaultItem(&list, dev, t.selected);
             continue;
         }
         const target = list.found[page * 2 + selected];

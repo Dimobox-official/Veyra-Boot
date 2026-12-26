@@ -31,9 +31,9 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 [hidden]{display:none!important}
 @media(max-width:820px){main{grid-template-columns:1fr;gap:28px}aside{position:static}main,header{padding:16px}nav{gap:0}nav button{padding:10px}section{min-width:0}}
 </style>
-<header><b></b>Veyra Studio<small>ARM64 / 0.2</small></header>
+<header><b></b>Veyra Studio<small>ARM64 / 0.3</small></header>
 <main><section>
-<nav><button class="on">Оформление</button><button>Загрузка</button><button>Разделы</button></nav>
+<nav><button class="on">Оформление</button><button>Загрузка</button><button>Разделы</button><button>Проверка boot</button></nav>
 <article>
 <h1>Твоё меню загрузки</h1>
 <p>Выбери палитру или задай свои цвета. Нажми на пункт в макете, чтобы проверить выделение.</p>
@@ -56,7 +56,8 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 <label>Приложение 2<input type=file id=target1 accept=".efi"></label>
 <button id=unload>Убрать оба файла</button></details>
 <div class=row><label>По умолчанию<select id=selected><option value=0>Первая система</option><option value=1>Вторая система</option></select></label>
-<label>Таймер в секундах, 0 выключает<input id=timeout type=number min=0 max=60 step=1></label></div>
+<label>Бездействие, с (0 отключает)<input id=timeout type=number min=0 max=60 step=1></label></div>
+<p>Ввод перезапускает отсчёт. P отключает таймер. Запускается только выбранный по умолчанию путь на томе Veyra.</p>
 </article>
 <article hidden>
 <h1>Редактор GPT</h1>
@@ -75,6 +76,16 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 <button class=primary id=saveDisk>Скачать копию IMG</button>
 </div>
 </article>
+<article hidden>
+<h1>Проверка boot</h1>
+<p>Открой штатный образ из прошивки своего телефона и, если есть, отчёт probe.ps1. Файлы читаются локально. Проверка не подключается к телефону.</p>
+<p class=warn>Запись в boot недоступна. Для телефонов пока нет проверенных аппаратных портов Veyra. Даже корректный заголовок не подтверждает совместимость с конкретной платой.</p>
+<label>Отчёт ADB в JSON<input type=file id=report accept=".json"></label>
+<output id=deviceInfo></output>
+<label>Штатный boot.img<input type=file id=stock></label>
+<output id=headerInfo></output>
+<p>Прошивка Veyra-virt.bin предназначена только для виртуальной платы QEMU. Файлы .efi и образ FAT16 также нельзя прошивать в раздел boot.</p>
+</article>
 <div id=export><hr>
 <div class=row><button class=primary id=img>Собрать FAT16</button><button id=bin>Скачать MENU.BIN</button><button id=reset>Сброс</button></div>
 <p>Образ для UEFI без операционных систем и драйверов телефона. Не прошивай его в boot, super или другие разделы телефона.</p></div>
@@ -82,7 +93,7 @@ tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#282b34}
 </section>
 <aside><canvas width=360 height=720 tabindex=0 aria-label="Предпросмотр меню"></canvas><p>Предпросмотр • 360 × 720</p></aside>
 </main>
-<script src="theme.js"></script><script src="image.js"></script><script src="gpt.js"></script>
+<script src="theme.js"></script><script src="image.js"></script><script src="gpt.js"></script><script src="boot-check.js"></script>
 <script>
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 let m=structuredClone(Veyra.defaults), active=0,logo=null
@@ -95,7 +106,23 @@ const download=(name,data)=>{
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(t=>t.classList.toggle('on',t===b))
  document.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==j)
- $('export').hidden=i===2;statusText('')
+ $('export').hidden=i>=2;statusText('')
+})
+$('report').onchange=guard(async()=>{
+ const file=$('report').files[0];$('deviceInfo').textContent=''
+ if(!file)return
+ if(file.size>1048576)throw Error('Слишком большой отчёт')
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ const report=JSON.parse(new TextDecoder(bytes[0]===255&&bytes[1]===254?'utf-16le':'utf-8').decode(bytes))
+ if(!report?.properties)throw Error('Ожидается отчёт probe.ps1')
+ const d=BootCheck.phone(report)
+ $('deviceInfo').textContent=[d.model+' • '+d.id,d.family+' • '+d.platform,'Android '+d.android,'LineageOS '+d.lineage,'Сборка '+d.build,'ABI '+d.arch,'Активный раздел '+d.slot,'flash.locked '+d.locked+' • Verified Boot '+d.verified,d.port].join('\n')
+})
+$('stock').onchange=guard(async()=>{
+ const file=$('stock').files[0];$('headerInfo').textContent=''
+ if(!file)return
+ const h=await BootCheck.inspect(file)
+ $('headerInfo').textContent=['Android boot v'+h.version,'Страница '+h.page+' байт','Ядро '+h.kernel+' байт • ramdisk '+h.ramdisk+' байт',h.footer?'Обнаружен маркер AVBf':'Маркер AVBf не обнаружен','Подпись и соответствие телефону не проверены.'].join('\n')
 })
 for(let i=0;i<2;i++){
  $('entries').insertAdjacentHTML('beforeend','<h2>Система '+(i+1)+'</h2><div class=row><label>Название<input maxlength=28 id=names'+i+'></label><label>Значок<select id=types'+i+'><option value=android>Android</option><option value=windows>Windows</option><option value=other>Терминал</option></select></label></div><label>Путь EFI<input maxlength=100 id=paths'+i+'></label>')

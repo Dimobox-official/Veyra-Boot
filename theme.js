@@ -3,7 +3,7 @@ const Veyra = (() => {
   const defaults = {
     title:'Veyra Boot', names:['Android','Windows 11'], paths:['\\EFI\\Android\\boot.efi','\\EFI\\Microsoft\\Boot\\bootmgfw.efi'],
     types:['android','windows'], accent:'#b7fc7a', bg:'#0d1016', ink:'#f1f4fa',
-    timeout:0, selected:0, radius:20, logo:'', subtitle:'ВЫБОР СИСТЕМЫ'
+    timeout:5, selected:0, radius:20, logo:'', subtitle:'ВЫБОР СИСТЕМЫ'
   }
   function draw(canvas, model, active, logo) {
     canvas.width=360; canvas.height=720
@@ -60,7 +60,7 @@ const Veyra = (() => {
       if(on) line([[301,y+34],[307,y+40],[301,y+46]],color,2.5)
     }
     text('↑  ↓   Выбор       Enter   Запуск',180,641,14,ink+'cf',600,'center')
-    text(model.timeout?'Автозапуск через '+model.timeout+' с  ·  Клавиша отменяет':'Автозапуск выключен',180,668,12,ink+'90',500,'center')
+    text(model.timeout?'После '+model.timeout+' с бездействия  ·  P отключает':'Автозапуск выключен',180,668,12,ink+'90',500,'center')
   }
   function encode(canvas,m,logo) {
     const bytes=new Uint8Array(256+360*720*12)

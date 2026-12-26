@@ -53,6 +53,29 @@ pub const Item = struct {
 pub const List = struct {
     found: [32]Item = undefined,
     count: usize = 0,
+    android:usize=0,
+    ntfs:usize=0,
+    vendor:usize=0,
+    fn signatures(self:*List)void{
+        self.android=0;self.ntfs=0;self.vendor=0;
+        const bs=U.system_table.boot_services.?;
+        var len:usize=0;
+        var parts:[*]U.Handle=undefined;
+        if(bs.locateHandleBuffer(.by_protocol,&P.BlockIo.guid,null,&len,&parts)!=.success)return;
+        defer _=bs.freePool(@ptrCast(@alignCast(parts)));
+        const scratch=U.pool_allocator.alignedAlloc(u8,4096,4096) catch return;
+        defer U.pool_allocator.free(scratch);
+        for(parts[0..@min(len,1024)])|part|{
+            const io=bs.openProtocolSt(P.BlockIo,part) catch continue;
+            const m=io.media;
+            if(!m.media_present or !m.logical_partition or m.io_align>4096 or
+              (m.block_size!=512 and m.block_size!=4096))continue;
+            if(io.readBlocks(m.media_id,0,m.block_size,scratch.ptr)!=.success)continue;
+            if(std.mem.eql(u8,scratch[0..8],"ANDROID!"))self.android+=1
+            else if(std.mem.eql(u8,scratch[0..8],"VNDRBOOT"))self.vendor+=1
+            else if(std.mem.eql(u8,scratch[3..11],"NTFS    "))self.ntfs+=1;
+        }
+    }
     fn scan(self: *List, dev: U.Handle, volume: usize, paths: [2][:0]const u16, manual: bool) void {
         const bs = U.system_table.boot_services.?;
         const fs = bs.openProtocolSt(P.SimpleFileSystem, dev) catch return;
@@ -78,6 +101,7 @@ pub const List = struct {
     }
     pub fn refresh(self: *List, home: U.Handle, paths: [2][:0]const u16) void {
         self.count = 0;
+        self.signatures();
         const bs = U.system_table.boot_services.?;
         var len: usize = 0;
         var handles: [*]U.Handle = undefined;
